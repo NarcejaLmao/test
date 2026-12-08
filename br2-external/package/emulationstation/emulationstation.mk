@@ -3,7 +3,7 @@
 # package version, which makes it fall back to a non-existent sources.buildroot.net
 # archive (emulationstation-master-git4.tar.gz).
 EMULATIONSTATION_VERSION = master
-EMULATIONSTATION_SITE = https://github.com/NarcejaLmao/EmulationStation/archive/refs/heads
+EMULATIONSTATION_SITE = https://github.com/NotEnoughLinuxOS/NELOS-EmulationStation/archive/refs/heads
 EMULATIONSTATION_SITE_METHOD = wget
 EMULATIONSTATION_LICENSE = MIT
 EMULATIONSTATION_LICENSE_FILES = LICENSE.md
