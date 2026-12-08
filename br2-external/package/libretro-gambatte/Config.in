@@ -1,0 +1,6 @@
+config BR2_PACKAGE_LIBRETRO_GAMBATTE
+	bool "libretro-gambatte (Game Boy / Game Boy Color)"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on !BR2_STATIC_LIBS
+	help
+	  Gambatte libretro core for .gb and .gbc games.
