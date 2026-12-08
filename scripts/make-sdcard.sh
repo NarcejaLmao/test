@@ -11,6 +11,8 @@ UBOOT_IMG="${UBOOT_IMG:-}"
 ALLOW_NO_UBOOT="${ALLOW_NO_UBOOT:-0}"
 UBOOT_MB="${UBOOT_MB:-16}"
 BOOT_MB="${BOOT_MB:-256}"
+# Separate FAT32 partition (label ROMS) for ROMs, saves and states
+ROMS_MB="${ROMS_MB:-1024}"
 # Microsoft basic data, so Windows gives the ORANGE partition a drive letter
 # (Windows hides EFI System Partitions). Override with the ESP GUID if needed:
 # BOOT_TYPE=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
@@ -53,7 +55,8 @@ if [ -n "$UBOOT_IMG" ]; then
 else
   P2=1
 fi
-TOTAL=$((P2 + BOOT_MB + 1))
+P3=$((P2 + BOOT_MB))
+TOTAL=$((P3 + ROMS_MB + 1))
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 truncate -s "$((BOOT_MB * MiB))" "$tmp/boot.img"
@@ -72,6 +75,12 @@ mcopy -i "$tmp/boot.img" "$KERNEL"             ::/Image
 mcopy -i "$tmp/boot.img" "$DTBFILE"            "::/$DTB"
 mcopy -i "$tmp/boot.img" "$tmp/extlinux.conf"  ::/extlinux/extlinux.conf
 
+truncate -s "$((ROMS_MB * MiB))" "$tmp/roms.img"
+mkfs.vfat -F 32 -n ROMS "$tmp/roms.img" >/dev/null
+: > "$tmp/.orange-roms"
+mmd   -i "$tmp/roms.img" ::/roms ::/roms/gb ::/roms/gbc ::/roms/gba ::/saves ::/states ::/system
+mcopy -i "$tmp/roms.img" "$tmp/.orange-roms" ::/.orange-roms
+
 truncate -s "$((TOTAL * MiB))" "$OUT"
 {
   echo "label: gpt"
@@ -81,10 +90,12 @@ truncate -s "$((TOTAL * MiB))" "$OUT"
     echo "start=$((1 * MiB / 512)), size=$((UBOOT_MB * MiB / 512)), type=21686148-6449-6E6F-744E-656564454649, name=\"uboot\""
   fi
   echo "start=$((P2 * MiB / 512)), size=$((BOOT_MB * MiB / 512)), type=$BOOT_TYPE, name=\"ORANGE\", bootable"
+  echo "start=$((P3 * MiB / 512)), size=$((ROMS_MB * MiB / 512)), type=$BOOT_TYPE, name=\"ROMS\""
 } | sfdisk "$OUT" >/dev/null
 if [ -n "$UBOOT_IMG" ]; then
   dd if="$UBOOT_IMG" of="$OUT" bs=1M seek=1 conv=notrunc status=none
 fi
 dd if="$tmp/boot.img" of="$OUT" bs=1M seek="$P2" conv=notrunc status=none
+dd if="$tmp/roms.img" of="$OUT" bs=1M seek="$P3" conv=notrunc status=none
 
 echo "Created $OUT ($((TOTAL)) MiB)"
