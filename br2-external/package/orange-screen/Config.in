@@ -1,0 +1,5 @@
+config BR2_PACKAGE_ORANGE_SCREEN
+	bool "orange-screen"
+	help
+	  Fills the RG Rotate framebuffer with solid orange and feeds the
+	  hardware watchdogs so the device doesn't reboot.
