@@ -1,0 +1,4 @@
+config BR2_PACKAGE_NELOS_WATCHDOG
+	bool "nelos-watchdog"
+	help
+	  Keep the RG Rotate hardware watchdog devices fed while NELOS runs.

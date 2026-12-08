@@ -1,14 +1,14 @@
 #!/bin/sh
-# Launches EmulationStation on KMS/DRM. If graphics never come up, fall back
-# to fallback screen so a failed boot is visible instead of a black panel.
+# Start EmulationStation directly on the KMS/DRM display.
 export HOME=/root
 export XDG_RUNTIME_DIR=/run
 export SDL_VIDEODRIVER=kmsdrm
 
+# Keep the boot console off the display while SDL/DRM takes over.
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
-# ROMs/saves live on the separate ROMS partition (p3, marked by /.nelos-roms).
+# ROMs/saves live on the separate ROMS partition (p3).
 mkdir -p /mnt/sd
 for d in /dev/mmcblk[0-9]p3; do
 	[ -b "$d" ] || continue
@@ -22,12 +22,8 @@ if mountpoint -q /mnt/sd; then
 		/mnt/sd/saves /mnt/sd/states /mnt/sd/system
 fi
 
-i=0
-while [ ! -e /dev/dri/card0 ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
-if [ ! -e /dev/dri/card0 ]; then
-	echo "start-es: no /dev/dri/card0, showing fallback screen" >&2
-	exec /usr/bin/nelos-screen
-fi
+# Wait for the DRM device instead of displaying a fallback screen.
+until [ -e /dev/dri/card0 ]; do sleep 0.1; done
 
-/usr/bin/emulationstation --no-splash
-sleep 2   # avoid a tight respawn loop if ES keeps crashing
+# inittab respawns this launcher if EmulationStation exits.
+exec /usr/bin/emulationstation --no-splash

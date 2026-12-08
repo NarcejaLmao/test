@@ -100,11 +100,11 @@ jobs:
           export BR2_DL_DIR="$PWD/dl"
           make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" -j"$(nproc)"
 
-      - name: Verify nelos-screen is in the initramfs
+      - name: Verify nelos-watchdog is in the initramfs
         run: |
-          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/nelos-screen|etc/inittab' | tee check.txt
-          grep -q 'usr/bin/nelos-screen' check.txt || { echo "::error::nelos-screen missing from rootfs"; exit 1; }
-          grep -E 'usr/bin/nelos-screen' check.txt | grep -q '^-rwx' || { echo "::error::nelos-screen is not executable"; exit 1; }
+          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/nelos-watchdog|etc/inittab' | tee check.txt
+          grep -q 'usr/bin/nelos-watchdog' check.txt || { echo "::error::nelos-watchdog missing from rootfs"; exit 1; }
+          grep -E 'usr/bin/nelos-watchdog' check.txt | grep -q '^-rwx' || { echo "::error::nelos-watchdog is not executable"; exit 1; }
 
       - name: Verify EmulationStation is in the initramfs
         run: |
