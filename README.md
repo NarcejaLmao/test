@@ -1,4 +1,6 @@
-# NELOS
+<img src="https://raw.githubusercontent.com/NotEnoughLinuxOS/NELOS/blob/main/distributions/NELOS/nelos-logo.png" width=192>
+
+---
 
 Minimal Buildroot Linux for the Anbernic RG Rotate (Unisoc UMS512/T618). It boots directly into EmulationStation from the NELOS-maintained fork. No orange fallback screen or display splash is used.
 It uses GallaCFW's boot approach unchanged:
