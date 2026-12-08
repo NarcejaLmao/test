@@ -2,9 +2,7 @@ name: Build OrangeOS
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
     inputs:
       kernel_repo:
@@ -110,8 +108,11 @@ jobs:
 
       - name: Verify EmulationStation is in the initramfs
         run: |
-          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/(emulationstation|start-es)' | tee es-check.txt
+          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/(emulationstation|start-es|retroarch)|libretro/(gambatte|mgba)_libretro.so' | tee es-check.txt
           grep -q 'usr/bin/emulationstation' es-check.txt || { echo "::error::emulationstation missing from rootfs"; exit 1; }
+          grep -q 'usr/bin/retroarch' es-check.txt || { echo "::error::retroarch missing from rootfs"; exit 1; }
+          grep -q 'gambatte_libretro.so' es-check.txt || { echo "::error::gambatte core missing"; exit 1; }
+          grep -q 'mgba_libretro.so' es-check.txt || { echo "::error::mgba core missing"; exit 1; }
           grep -q 'usr/bin/start-es' es-check.txt || { echo "::error::start-es missing from rootfs"; exit 1; }
 
       - name: Assemble artifacts
