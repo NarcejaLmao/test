@@ -1,0 +1,13 @@
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mount -t sysfs sysfs /sys
+::sysinit:/bin/sh -c "mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev"
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm /run /tmp
+::sysinit:/bin/mount -t devpts devpts /dev/pts
+::sysinit:/bin/mount -t tmpfs tmpfs /run
+::sysinit:/bin/mount -t tmpfs tmpfs /tmp
+# feeds the SoC watchdogs (must start first, before the frontend loads)
+::respawn:/usr/bin/orange-screen -w
+# EmulationStation frontend (falls back to the orange screen if DRM is missing)
+::respawn:/usr/bin/start-es
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r
