@@ -1,6 +1,11 @@
 BR2_aarch64=y
 BR2_cortex_a55=y
 
+# FreeImage 3.18.0 enables libpng NEON callbacks on AArch64 without
+# compiling libpng's ARM implementation. Disable those callbacks to avoid
+# an undefined png_init_filter_functions_neon symbol at final link.
+BR2_TARGET_OPTIMIZATION="-DPNG_ARM_NEON_OPT=0"
+
 BR2_TOOLCHAIN_EXTERNAL=y
 BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
 
