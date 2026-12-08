@@ -108,6 +108,12 @@ jobs:
           grep -q 'usr/bin/orange-screen' check.txt || { echo "::error::orange-screen missing from rootfs"; exit 1; }
           grep -E 'usr/bin/orange-screen' check.txt | grep -q '^-rwx' || { echo "::error::orange-screen is not executable"; exit 1; }
 
+      - name: Verify EmulationStation is in the initramfs
+        run: |
+          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/(emulationstation|start-es)' | tee es-check.txt
+          grep -q 'usr/bin/emulationstation' es-check.txt || { echo "::error::emulationstation missing from rootfs"; exit 1; }
+          grep -q 'usr/bin/start-es' es-check.txt || { echo "::error::start-es missing from rootfs"; exit 1; }
+
       - name: Assemble artifacts
         run: |
           mkdir -p artifacts
