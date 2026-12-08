@@ -13,15 +13,43 @@ EmulationStation (`br2-external/package/emulationstation`) is downloaded from ht
 
 `nelos-watchdog` runs as a background service and feeds `/dev/watchdog0` and `/dev/watchdog1` while EmulationStation owns the display. The launcher waits for `/dev/dri/card0` and then starts EmulationStation directly; if EmulationStation exits, init restarts it.
 
-## Build
+## Build natively on Linux PC
+
+The repository includes `build.sh`, which downloads Buildroot, configures NELOS, and compiles the kernel, initramfs, EmulationStation, RetroArch and the selected cores on your Linux computer. The first build downloads several gigabytes of sources/toolchains and can take a while.
+
+On Debian/Ubuntu, install the host dependencies:
 
 ```bash
-wget https://buildroot.org/downloads/buildroot-2025.02.12.tar.xz && tar xf buildroot-*.tar.xz
-make -C buildroot-2025.02.12 O=$PWD/out BR2_EXTERNAL=$PWD/br2-external nelos_defconfig
-make -C buildroot-2025.02.12 O=$PWD/out BR2_EXTERNAL=$PWD/br2-external
-UBOOT_IMG=/path/to/uboot_dhtb.img scripts/make-sdcard.sh out/images nelos-sdcard.img
-sudo dd if=nelos-sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress
+sudo apt update
+sudo apt install build-essential gcc g++ make patch perl python3 rsync cpio \
+  unzip file bc bison flex wget git libncurses-dev libssl-dev libelf-dev \
+  device-tree-compiler mtools dosfstools fdisk
 ```
+
+Then build:
+
+```bash
+chmod +x build.sh   # only needed once
+./build.sh
+```
+
+Build outputs are placed in `out/images/` (`Image`, the RG Rotate DTB and `rootfs.cpio.gz`). Downloads are cached in `dl/` and Buildroot sources in `.build/`, so later builds reuse them.
+
+To also create a bootable SD-card image, provide the DHTB-wrapped U-Boot image:
+
+```bash
+UBOOT_IMG=/path/to/uboot_dhtb.img ./build.sh
+```
+
+This creates `nelos-sdcard.img` in the repository root. To customize the build, set environment variables, for example:
+
+```bash
+JOBS=4 BUILDROOT_VERSION=2025.02.12 ./build.sh
+```
+
+Supported overrides: `JOBS`, `BUILDROOT_VERSION`, `BUILDROOT_DIR`, `BUILD_DIR`, `DL_DIR`, `KERNEL_REPO`, `KERNEL_REF`, `UBOOT_IMG`, and `IMAGE_OUT`. The script does not flash an SD card; use `dd` only after carefully identifying the correct device.
+
+Buildroot needs a Linux host and internet access. A full build has not yet been verified on hardware.
 
 CI: `.github/workflows/build.yml` builds on push/PR/tag (or manually via Actions > Build NELOS) and uploads `nelos-sdcard.img.gz`, `Image`, the DTB and `rootfs.cpio.gz`; `v*` tags publish a release.
 
