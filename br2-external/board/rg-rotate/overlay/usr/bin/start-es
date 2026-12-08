@@ -8,12 +8,12 @@ export SDL_VIDEODRIVER=kmsdrm
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
-# ROMs/saves live on the SD card's FAT partition (p2, the one holding /extlinux)
+# ROMs/saves live on the separate ROMS partition (p3, marked by /.orange-roms)
 mkdir -p /mnt/sd
-for d in /dev/mmcblk[0-9]p2; do
+for d in /dev/mmcblk[0-9]p3; do
 	[ -b "$d" ] || continue
 	if mount -t vfat -o rw,noatime "$d" /mnt/sd 2>/dev/null; then
-		if [ -d /mnt/sd/extlinux ]; then break; fi
+		if [ -e /mnt/sd/.orange-roms ]; then break; fi
 		umount /mnt/sd
 	fi
 done
