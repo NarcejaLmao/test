@@ -8,6 +8,20 @@ export SDL_VIDEODRIVER=kmsdrm
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
+# ROMs/saves live on the SD card's FAT partition (p2, the one holding /extlinux)
+mkdir -p /mnt/sd
+for d in /dev/mmcblk[0-9]p2; do
+	[ -b "$d" ] || continue
+	if mount -t vfat -o rw,noatime "$d" /mnt/sd 2>/dev/null; then
+		if [ -d /mnt/sd/extlinux ]; then break; fi
+		umount /mnt/sd
+	fi
+done
+if mountpoint -q /mnt/sd; then
+	mkdir -p /mnt/sd/roms/gb /mnt/sd/roms/gbc /mnt/sd/roms/gba \
+		/mnt/sd/saves /mnt/sd/states /mnt/sd/system
+fi
+
 i=0
 while [ ! -e /dev/dri/card0 ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
 if [ ! -e /dev/dri/card0 ]; then
