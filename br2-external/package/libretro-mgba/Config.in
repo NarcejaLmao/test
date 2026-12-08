@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_MGBA
+	bool "libretro-mgba (Game Boy Advance)"
+	depends on !BR2_STATIC_LIBS
+	help
+	  mGBA libretro core for .gba games (also plays .gb/.gbc).
