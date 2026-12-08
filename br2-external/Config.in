@@ -1,1 +1,2 @@
 source "$BR2_EXTERNAL_ORANGE_PATH/package/orange-screen/Config.in"
+source "$BR2_EXTERNAL_ORANGE_PATH/package/emulationstation/Config.in"
