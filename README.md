@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/NotEnoughLinuxOS/NELOS/blob/main/distributions/NELOS/nelos-logo.png" width=192>
+<img src="https://raw.githubusercontent.com/NotEnoughLinuxOS/NELOS/main/distributions/NELOS/nelos-logo.png" width=192>
 
 ---
 
