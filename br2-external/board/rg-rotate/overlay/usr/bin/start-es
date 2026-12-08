@@ -1,0 +1,19 @@
+#!/bin/sh
+# Launches EmulationStation on KMS/DRM. If graphics never come up, fall back
+# to the orange screen so a failed boot is visible instead of a black panel.
+export HOME=/root
+export XDG_RUNTIME_DIR=/run
+export SDL_VIDEODRIVER=kmsdrm
+
+echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
+for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
+
+i=0
+while [ ! -e /dev/dri/card0 ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+if [ ! -e /dev/dri/card0 ]; then
+	echo "start-es: no /dev/dri/card0, showing orange screen" >&2
+	exec /usr/bin/orange-screen
+fi
+
+/usr/bin/emulationstation --no-splash
+sleep 2   # avoid a tight respawn loop if ES keeps crashing
