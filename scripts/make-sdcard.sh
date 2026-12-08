@@ -13,7 +13,7 @@ UBOOT_MB="${UBOOT_MB:-16}"
 BOOT_MB="${BOOT_MB:-256}"
 # Separate FAT32 partition (label ROMS) for ROMs, saves and states
 ROMS_MB="${ROMS_MB:-1024}"
-# Microsoft basic data, so Windows gives the ORANGE partition a drive letter
+# Microsoft basic data, so Windows gives the NELOS partition a drive letter
 # (Windows hides EFI System Partitions). Override with the ESP GUID if needed:
 # BOOT_TYPE=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
 BOOT_TYPE="${BOOT_TYPE:-EBD0A0A2-B9E5-4433-87C0-68B6B72699C7}"
@@ -29,7 +29,7 @@ DTBFILE="$(find "$IMAGES" -name "$DTB" | head -n1)"
 #   SPL -> U-Boot from the GPT partition named "uboot" on the SD card
 #       -> extlinux scan of the SD card's *second* partition (mmc 1:2) -> kernel
 # If the SD card has no "uboot" partition the SPL silently falls back to the
-# eMMC U-Boot, which boots stock Android. Hence: uboot is p1, ORANGE is p2.
+# eMMC U-Boot, which boots stock Android. Hence: uboot is p1, NELOS is p2.
 if [ -z "$UBOOT_IMG" ] && [ "$ALLOW_NO_UBOOT" != 1 ]; then
   cat >&2 <<MSG
 error: UBOOT_IMG is not set.
@@ -50,7 +50,7 @@ if [ -n "$UBOOT_IMG" ]; then
   [ -f "$UBOOT_IMG" ] || { echo "UBOOT_IMG not found: $UBOOT_IMG" >&2; exit 1; }
   [ "$(stat -c %s "$UBOOT_IMG")" -le $((UBOOT_MB * MiB)) ] || { echo "UBOOT_IMG too large for ${UBOOT_MB} MiB slot" >&2; exit 1; }
   [ "$(head -c4 "$UBOOT_IMG")" = "DHTB" ] || echo "warning: $UBOOT_IMG does not start with a DHTB header; the SPL will probably reject it" >&2
-  # uboot = p1, ORANGE = p2 (U-Boot's extlinux scan is hardcoded to mmc 1:2)
+  # uboot = p1, NELOS = p2 (U-Boot's extlinux scan is hardcoded to mmc 1:2)
   P2=$((1 + UBOOT_MB))
 else
   P2=1
@@ -60,7 +60,7 @@ TOTAL=$((P3 + ROMS_MB + 1))
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 truncate -s "$((BOOT_MB * MiB))" "$tmp/boot.img"
-mkfs.vfat -F 32 -n ORANGE "$tmp/boot.img" >/dev/null
+mkfs.vfat -F 32 -n NELOS "$tmp/boot.img" >/dev/null
 cat > "$tmp/extlinux.conf" <<CONF
 DEFAULT linux
 TIMEOUT 0
@@ -77,8 +77,10 @@ mcopy -i "$tmp/boot.img" "$tmp/extlinux.conf"  ::/extlinux/extlinux.conf
 
 truncate -s "$((ROMS_MB * MiB))" "$tmp/roms.img"
 mkfs.vfat -F 32 -n ROMS "$tmp/roms.img" >/dev/null
-: > "$tmp/.orange-roms"
+: > "$tmp/.nelos-roms"
+: > "$tmp/.orange-roms"  # legacy marker for older NELOS images
 mmd   -i "$tmp/roms.img" ::/roms ::/roms/gb ::/roms/gbc ::/roms/gba ::/saves ::/states ::/system
+mcopy -i "$tmp/roms.img" "$tmp/.nelos-roms" ::/.nelos-roms
 mcopy -i "$tmp/roms.img" "$tmp/.orange-roms" ::/.orange-roms
 
 truncate -s "$((TOTAL * MiB))" "$OUT"
@@ -89,7 +91,7 @@ truncate -s "$((TOTAL * MiB))" "$OUT"
   if [ -n "$UBOOT_IMG" ]; then
     echo "start=$((1 * MiB / 512)), size=$((UBOOT_MB * MiB / 512)), type=21686148-6449-6E6F-744E-656564454649, name=\"uboot\""
   fi
-  echo "start=$((P2 * MiB / 512)), size=$((BOOT_MB * MiB / 512)), type=$BOOT_TYPE, name=\"ORANGE\", bootable"
+  echo "start=$((P2 * MiB / 512)), size=$((BOOT_MB * MiB / 512)), type=$BOOT_TYPE, name=\"NELOS\", bootable"
   echo "start=$((P3 * MiB / 512)), size=$((ROMS_MB * MiB / 512)), type=$BOOT_TYPE, name=\"ROMS\""
 } | sfdisk "$OUT" >/dev/null
 if [ -n "$UBOOT_IMG" ]; then

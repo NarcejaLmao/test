@@ -6,8 +6,8 @@
 ::sysinit:/bin/mount -t tmpfs tmpfs /run
 ::sysinit:/bin/mount -t tmpfs tmpfs /tmp
 # feeds the SoC watchdogs (must start first, before the frontend loads)
-::respawn:/usr/bin/orange-screen -w
-# EmulationStation frontend (falls back to the orange screen if DRM is missing)
+::respawn:/usr/bin/nelos-screen -w
+# EmulationStation frontend (falls back to fallback screen if DRM is missing)
 ::respawn:/usr/bin/start-es
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/bin/umount -a -r

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Launches EmulationStation on KMS/DRM. If graphics never come up, fall back
-# to the orange screen so a failed boot is visible instead of a black panel.
+# to fallback screen so a failed boot is visible instead of a black panel.
 export HOME=/root
 export XDG_RUNTIME_DIR=/run
 export SDL_VIDEODRIVER=kmsdrm
@@ -8,12 +8,12 @@ export SDL_VIDEODRIVER=kmsdrm
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
-# ROMs/saves live on the separate ROMS partition (p3, marked by /.orange-roms)
+# ROMs/saves live on the separate ROMS partition (p3, marked by /.nelos-roms).
 mkdir -p /mnt/sd
 for d in /dev/mmcblk[0-9]p3; do
 	[ -b "$d" ] || continue
 	if mount -t vfat -o rw,noatime "$d" /mnt/sd 2>/dev/null; then
-		if [ -e /mnt/sd/.orange-roms ]; then break; fi
+		if [ -e /mnt/sd/.nelos-roms ] || [ -e /mnt/sd/.orange-roms ]; then break; fi
 		umount /mnt/sd
 	fi
 done
@@ -25,8 +25,8 @@ fi
 i=0
 while [ ! -e /dev/dri/card0 ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
 if [ ! -e /dev/dri/card0 ]; then
-	echo "start-es: no /dev/dri/card0, showing orange screen" >&2
-	exec /usr/bin/orange-screen
+	echo "start-es: no /dev/dri/card0, showing fallback screen" >&2
+	exec /usr/bin/nelos-screen
 fi
 
 /usr/bin/emulationstation --no-splash

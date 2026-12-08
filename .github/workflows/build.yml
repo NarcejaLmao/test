@@ -1,4 +1,4 @@
-name: Build OrangeOS
+name: Build NELOS
 
 on:
   push:
@@ -72,7 +72,7 @@ jobs:
       - name: Configure
         run: |
           export BR2_DL_DIR="$PWD/dl"
-          make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" orange_defconfig
+          make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" nelos_defconfig
           # allow overriding the kernel repo/ref from workflow inputs
           sed -i '/^BR2_LINUX_KERNEL_CUSTOM_REPO_URL=/d;/^BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=/d' out/.config
           {
@@ -92,7 +92,7 @@ jobs:
               grep -n -- "${line%%=*}" out/.config || true
               missing=1
             fi
-          done < br2-external/configs/orange_defconfig
+          done < br2-external/configs/nelos_defconfig
           exit $missing
 
       - name: Build
@@ -100,11 +100,11 @@ jobs:
           export BR2_DL_DIR="$PWD/dl"
           make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" -j"$(nproc)"
 
-      - name: Verify orange-screen is in the initramfs
+      - name: Verify nelos-screen is in the initramfs
         run: |
-          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/orange-screen|etc/inittab' | tee check.txt
-          grep -q 'usr/bin/orange-screen' check.txt || { echo "::error::orange-screen missing from rootfs"; exit 1; }
-          grep -E 'usr/bin/orange-screen' check.txt | grep -q '^-rwx' || { echo "::error::orange-screen is not executable"; exit 1; }
+          zcat out/images/rootfs.cpio.gz | cpio -itv 2>/dev/null | grep -E 'usr/bin/nelos-screen|etc/inittab' | tee check.txt
+          grep -q 'usr/bin/nelos-screen' check.txt || { echo "::error::nelos-screen missing from rootfs"; exit 1; }
+          grep -E 'usr/bin/nelos-screen' check.txt | grep -q '^-rwx' || { echo "::error::nelos-screen is not executable"; exit 1; }
 
       - name: Verify EmulationStation is in the initramfs
         run: |
@@ -121,14 +121,14 @@ jobs:
           cp out/images/Image artifacts/
           cp "$(find out/images -name 'ums512-rg-rotate.dtb' | head -n1)" artifacts/
           cp out/images/rootfs.cpio.gz artifacts/
-          UBOOT_IMG="$PWD/uboot.img" bash scripts/make-sdcard.sh out/images artifacts/orange-sdcard.img
-          gzip -9 artifacts/orange-sdcard.img
+          UBOOT_IMG="$PWD/uboot.img" bash scripts/make-sdcard.sh out/images artifacts/nelos-sdcard.img
+          gzip -9 artifacts/nelos-sdcard.img
           (cd artifacts && sha256sum * > SHA256SUMS)
           ls -lh artifacts
 
       - uses: actions/upload-artifact@v4
         with:
-          name: orange
+          name: nelos
           path: artifacts/*
 
       - name: Publish release

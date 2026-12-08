@@ -1,4 +1,4 @@
-/* orange-screen: paint /dev/fb0 solid orange, then feed the watchdogs forever.
+/* nelos-screen: paint /dev/fb0 solid orange, then feed the watchdogs forever.
  * Same fb handling as GallaCFW's galla-display (poll for fb0, unbind fbcon,
  * pack pixels from fb_var_screeninfo) and same watchdog feeding as galla-watchdog.
  */
@@ -38,9 +38,9 @@ static int paint(void)
 		fd = open("/dev/fb0", O_RDWR);
 		if (fd < 0) usleep(20000);
 	}
-	if (fd < 0) { perror("orange-screen: /dev/fb0"); return -1; }
+	if (fd < 0) { perror("nelos-screen: /dev/fb0"); return -1; }
 	if (ioctl(fd, FBIOGET_FSCREENINFO, &fix) || ioctl(fd, FBIOGET_VSCREENINFO, &var)) {
-		perror("orange-screen: FBIOGET"); close(fd); return -1;
+		perror("nelos-screen: FBIOGET"); close(fd); return -1;
 	}
 
 	/* silence kernel messages and unbind fbcon so it can't scribble over us */
@@ -52,10 +52,10 @@ static int paint(void)
 	}
 
 	unsigned char *map = mmap(NULL, fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (map == MAP_FAILED) { perror("orange-screen: mmap"); close(fd); return -1; }
+	if (map == MAP_FAILED) { perror("nelos-screen: mmap"); close(fd); return -1; }
 
 	if (var.bits_per_pixel != 32) {
-		fprintf(stderr, "orange-screen: %u bpp unsupported\n", var.bits_per_pixel);
+		fprintf(stderr, "nelos-screen: %u bpp unsupported\n", var.bits_per_pixel);
 	} else {
 		unsigned px = pack(&var, OR_R, OR_G, OR_B);
 		for (unsigned y = 0; y < var.yres; y++) {
@@ -65,7 +65,7 @@ static int paint(void)
 	}
 	var.yoffset = 0;
 	ioctl(fd, FBIOPAN_DISPLAY, &var);
-	fprintf(stderr, "orange-screen: %ux%u orange\n", var.xres, var.yres);
+	fprintf(stderr, "nelos-screen: %ux%u orange\n", var.xres, var.yres);
 	munmap(map, fix.smem_len);
 	close(fd);
 	return 0;
