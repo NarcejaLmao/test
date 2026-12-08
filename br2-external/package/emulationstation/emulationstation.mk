@@ -1,7 +1,7 @@
-# Download the NELOS EmulationStation branch archive directly from GitHub.
-EMULATIONSTATION_VERSION = master
-EMULATIONSTATION_SOURCE = master.tar.gz
-EMULATIONSTATION_SITE = https://github.com/NotEnoughLinuxOS/NELOS-EmulationStation/archive/refs/heads
+# Download a pinned NELOS EmulationStation commit archive directly from GitHub.
+EMULATIONSTATION_VERSION = 8bd0619c7bff5a2574083fed0127f36fdcf70d80
+EMULATIONSTATION_SOURCE = 8bd0619c7bff5a2574083fed0127f36fdcf70d80.tar.gz
+EMULATIONSTATION_SITE = https://github.com/NotEnoughLinuxOS/NELOS-EmulationStation/archive
 EMULATIONSTATION_SITE_METHOD = wget
 EMULATIONSTATION_LICENSE = MIT
 EMULATIONSTATION_LICENSE_FILES = LICENSE.md

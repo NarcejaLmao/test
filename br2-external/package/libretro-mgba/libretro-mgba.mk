@@ -1,4 +1,5 @@
-LIBRETRO_MGBA_VERSION = master
+# Pinned to a commit: Buildroot's git helper cannot fetch a bare branch name.
+LIBRETRO_MGBA_VERSION = 0756cfb071bf1031b60777cfa02efa360a015c32
 LIBRETRO_MGBA_SITE = https://github.com/libretro/mgba.git
 LIBRETRO_MGBA_SITE_METHOD = git
 LIBRETRO_MGBA_LICENSE = MPL-2.0

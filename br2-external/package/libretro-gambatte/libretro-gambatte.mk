@@ -1,4 +1,6 @@
-LIBRETRO_GAMBATTE_VERSION = master
+# Buildroot's git helper needs a commit hash or tag; a branch name fails with
+# "Commit 'master' does not exist".
+LIBRETRO_GAMBATTE_VERSION = b14881d382d251c75dcf465ccc9e0f1e1bb39ca9
 LIBRETRO_GAMBATTE_SITE = https://github.com/libretro/gambatte-libretro.git
 LIBRETRO_GAMBATTE_SITE_METHOD = git
 LIBRETRO_GAMBATTE_LICENSE = GPL-2.0
