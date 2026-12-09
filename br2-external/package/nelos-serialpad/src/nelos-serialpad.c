@@ -15,6 +15,7 @@
  *   -c conf      read a config file; may be repeated, later files override earlier ones
  *   --dump       print every received byte (hex) and every decoded frame to stdout, create no input device
  *   --dry-run    decode and print key events to stdout instead of writing to /dev/uinput (also what the tests use)
+ *   --capture f  append raw UART bytes as hex to file while continuing normal operation
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -55,6 +56,7 @@ static long last_frame_ms;
 static enum { CK_NONE, CK_SUM8, CK_XOR8 } checksum = CK_NONE;
 static int bit_key[MAXBITS];          /* bit number -> index into PAD, -1 = unused */
 static int dump_mode, dry_run;
+static FILE *capture_file;
 
 static volatile sig_atomic_t quit;
 static void on_sig(int s) { (void)s; quit = 1; }
@@ -248,6 +250,10 @@ static int blen;
 
 static void feed(const unsigned char *d, int n)
 {
+	if (capture_file) {
+		for (int i = 0; i < n; i++) fprintf(capture_file, "%02x%s", d[i], i + 1 == n ? "\n" : " ");
+		fflush(capture_file);
+	}
 	for (int k = 0; k < n; k++) {
 		if (dump_mode) { printf("%02x ", d[k]); }
 		if (blen < (int)sizeof(buf)) buf[blen++] = d[k];
@@ -289,7 +295,11 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "-c") && i + 1 < argc) load_config(argv[++i]);
 		else if (!strcmp(argv[i], "--dump")) dump_mode = 1;
 		else if (!strcmp(argv[i], "--dry-run")) dry_run = 1;
-		else { fprintf(stderr, "usage: nelos-serialpad [-c conf]... [--dump] [--dry-run]\n"); return 2; }
+		else if (!strcmp(argv[i], "--capture") && i + 1 < argc) {
+			capture_file = fopen(argv[++i], "w");
+			if (!capture_file) fprintf(stderr, "nelos-serialpad: cannot open capture file: %s\n", strerror(errno));
+		}
+		else { fprintf(stderr, "usage: nelos-serialpad [-c conf]... [--dump] [--dry-run] [--capture file]\n"); return 2; }
 	}
 	if (!config_ok()) return 2;
 	signal(SIGTERM, on_sig); signal(SIGINT, on_sig);
@@ -320,5 +330,6 @@ int main(int argc, char **argv)
 	}
 	apply(0);
 	if (ufd >= 0) { ioctl(ufd, UI_DEV_DESTROY); close(ufd); }
+	if (capture_file) fclose(capture_file);
 	return 0;
 }
