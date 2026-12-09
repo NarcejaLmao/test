@@ -5,6 +5,9 @@
 ::sysinit:/bin/mount -t devpts devpts /dev/pts
 ::sysinit:/bin/mount -t tmpfs tmpfs /run
 ::sysinit:/bin/mount -t tmpfs tmpfs /tmp
+# SDL2 is built against libudev: without udevd running, no input device is
+# ever tagged as a joystick and EmulationStation sees no controls at all.
+::sysinit:/bin/sh -c "mkdir -p /run/udev; U=$(command -v udevd || echo /sbin/udevd); A=$(command -v udevadm || echo /sbin/udevadm); $U --daemon; $A trigger --type=subsystems --action=add; $A trigger --type=devices --action=add; $A settle --timeout=10"
 # Keep the SoC watchdogs fed while the frontend runs.
 ::respawn:/usr/bin/nelos-watchdog
 # Boot directly into EmulationStation.
