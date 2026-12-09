@@ -1,0 +1,7 @@
+config BR2_PACKAGE_NELOS_SERIALPAD
+	bool "nelos-serialpad"
+	help
+	  Userspace driver for the RG Rotate's built-in pad, which hangs off a
+	  UART instead of the kernel input layer. Reads button frames from the
+	  serial port and re-creates the pad through /dev/uinput as a normal
+	  17-key gamepad, so EmulationStation (SDL2) and RetroArch see it.
