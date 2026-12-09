@@ -91,7 +91,7 @@ fi
 
 mkdir -p /mnt/sd
 part="$(part_named ROMS)" || part=""
-if [ -n "$part" ] && mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd 2>/dev/null; then
+if mountpoint -q /mnt/sd || { [ -n "$part" ] && mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd 2>/dev/null; }; then
 	: > /mnt/sd/.nelos-roms
 	mkdir -p /mnt/sd/roms/gb /mnt/sd/roms/gbc /mnt/sd/roms/gba \
 		/mnt/sd/saves /mnt/sd/states /mnt/sd/system /mnt/sd/system/emulationstation
