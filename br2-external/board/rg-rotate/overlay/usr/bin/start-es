@@ -6,6 +6,9 @@ export SDL_VIDEODRIVER=kmsdrm
 
 # ROMs/saves live on a separate FAT32 partition named ROMS on the SD card.
 ROMS_TYPE=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+LOG=/tmp/nelos-boot.log
+
+log() { echo "NELOS: $*" | tee -a "$LOG" >/dev/console 2>/dev/null || echo "NELOS: $*" >> "$LOG"; }
 
 # Print the kernel name (e.g. mmcblk0p3) of the GPT partition called $1.
 part_named() {
@@ -22,14 +25,14 @@ part_named() {
 # Format $1 (kernel name, e.g. mmcblk0p3) as FAT32, printing a heartbeat so a
 # slow card is distinguishable from a hang.
 format_roms() {
-	echo "Formatting /dev/$1 as FAT32 (a big card can take a few minutes)"
+	log "Formatting /dev/$1 as FAT32 (a big card can take a few minutes)"
 	mkfs.vfat -F 32 -n ROMS "/dev/$1" &
 	pid=$!
 	t=0
 	while kill -0 "$pid" 2>/dev/null; do
 		sleep 5
 		t=$((t + 5))
-		echo "  still formatting... ${t}s"
+		log "  still formatting... ${t}s"
 	done
 	wait "$pid"
 }
@@ -41,14 +44,14 @@ create_roms_partition() {
 	if part="$(part_named ROMS)"; then
 		command -v blkid >/dev/null 2>&1 || return 0
 		blkid "/dev/$part" >/dev/null 2>&1 && return 0
-		echo "NELOS: ROMS partition has no filesystem"
+		log "ROMS partition has no filesystem"
 		format_roms "$part"
 		return
 	fi
 	boot="$(part_named NELOS)" || return 0
 	disk="${boot%p*}"
 	dev="/dev/$disk"
-	echo "NELOS first boot: creating ROMS partition on $dev (do not power off)"
+	log "first boot: creating ROMS partition on $dev (do not power off)"
 
 	# Re-apply the current table without its "last-lba" line (that value
 	# still describes the small image, not this card) plus one new entry
@@ -57,6 +60,12 @@ create_roms_partition() {
 	[ -s /tmp/layout ] || return 1
 	echo "type=$ROMS_TYPE, name=\"ROMS\"" >> /tmp/layout
 	sfdisk --no-reread "$dev" < /tmp/layout || return 1
+
+	# --no-reread means the kernel has not been told about the new
+	# partition yet: ask it explicitly (otherwise /dev/mmcblk0p3 never
+	# appears and the loop below just times out).
+	blockdev --rereadpt "$dev" 2>/dev/null
+	command -v partx >/dev/null 2>&1 && partx -u "$dev" 2>/dev/null
 
 	n=0
 	while ! part="$(part_named ROMS)" || [ ! -b "/dev/$part" ]; do
@@ -67,22 +76,51 @@ create_roms_partition() {
 	format_roms "$part"
 }
 
-create_roms_partition || echo "NELOS: could not create ROMS partition; continuing without it"
+create_roms_partition || log "could not create ROMS partition; continuing without it"
 
 mkdir -p /mnt/sd
 part="$(part_named ROMS)" || part=""
 if [ -n "$part" ] && mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd 2>/dev/null; then
 	: > /mnt/sd/.nelos-roms
 	mkdir -p /mnt/sd/roms/gb /mnt/sd/roms/gbc /mnt/sd/roms/gba \
-		/mnt/sd/saves /mnt/sd/states /mnt/sd/system
+		/mnt/sd/saves /mnt/sd/states /mnt/sd/system /mnt/sd/system/emulationstation
+	# Keep ES settings, input mapping and es_log.txt across reboots (the
+	# rootfs is RAM-only) so a failure can be read from the card on a PC.
+	rm -rf /root/.emulationstation
+	ln -s /mnt/sd/system/emulationstation /root/.emulationstation
+else
+	log "ROMS partition not mounted; ES settings will not persist"
+	mkdir -p /root/.emulationstation
 fi
+
+# Wait (bounded) for a DRM device instead of spinning forever on a blank screen.
+n=0
+until ls /dev/dri/card* >/dev/null 2>&1; do
+	n=$((n + 1))
+	[ "$n" -gt 300 ] && { log "no /dev/dri/card* after 30s"; break; }
+	sleep 0.1
+done
 
 # Keep the boot console off the display while SDL/DRM takes over.
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
-# Wait for the DRM device instead of displaying a fallback screen.
-until [ -e /dev/dri/card0 ]; do sleep 0.1; done
+/usr/bin/emulationstation --no-splash >> /tmp/es-stdout.log 2>&1
+rc=$?
+log "EmulationStation exited with status $rc"
 
-# inittab respawns this launcher if EmulationStation exits.
-exec /usr/bin/emulationstation --no-splash
+# ES died: give the console back and show why, instead of a blank/gray screen.
+for b in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$b" 2>/dev/null; done
+{
+	echo "=== EmulationStation exited ($rc) ==="
+	tail -n 20 /tmp/es-stdout.log
+	tail -n 20 /root/.emulationstation/es_log.txt 2>/dev/null
+} > /dev/console 2>&1
+if mountpoint -q /mnt/sd; then
+	cp /tmp/es-stdout.log /mnt/sd/system/es-stdout.log 2>/dev/null
+	cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null
+	sync
+fi
+# inittab respawns this script; don't spin.
+sleep 10
+exit "$rc"
