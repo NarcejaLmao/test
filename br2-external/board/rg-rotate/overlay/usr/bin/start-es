@@ -38,6 +38,18 @@ format_roms() {
 	touch /tmp/roms-formatted
 }
 
+# The SD card is probed asynchronously: when this script starts, mmcblk1 and
+# its partitions may not exist yet. Without this wait, part_named NELOS fails,
+# create_roms_partition silently gives up and nothing is ever mounted/created.
+wait_for_part() {
+	n=0
+	while ! part_named "$1" >/dev/null; do
+		n=$((n + 1))
+		[ "$n" -gt "${2:-150}" ] && return 1
+		sleep 0.1
+	done
+}
+
 # First boot: use all free space after the NELOS partition for a new ROMS
 # partition. If a ROMS partition exists but holds no filesystem (e.g. power
 # was lost during the first boot), format it. Failure is not fatal.
@@ -49,7 +61,11 @@ create_roms_partition() {
 		format_roms "$part"
 		return
 	fi
-	boot="$(part_named NELOS)" || return 0
+	if ! wait_for_part NELOS 150; then
+		log "NELOS partition not found after 15s (no SD card?)"
+		return 0
+	fi
+	boot="$(part_named NELOS)"
 	disk="${boot%p*}"
 	dev="/dev/$disk"
 	log "first boot: creating ROMS partition on $dev (do not power off)"
@@ -60,12 +76,13 @@ create_roms_partition() {
 	sfdisk -d "$dev" 2>/dev/null | grep -v '^last-lba:' > /tmp/layout
 	[ -s /tmp/layout ] || return 1
 	echo "type=$ROMS_TYPE, name=\"ROMS\"" >> /tmp/layout
-	sfdisk --no-reread "$dev" < /tmp/layout >> "$LOG" 2>&1 || return 1
+	sfdisk "$dev" < /tmp/layout >> "$LOG" 2>&1 || return 1
 
-	# --no-reread means the kernel has not been told about the new
-	# partition yet: ask it explicitly (otherwise /dev/mmcblk0p3 never
+	# sfdisk asks the kernel to re-read the table itself; repeat it
+	# explicitly in case that was skipped (otherwise /dev/mmcblk0p3 never
 	# appears and the loop below just times out).
 	blockdev --rereadpt "$dev" 2>/dev/null
+	command -v partx >/dev/null 2>&1 && partx -a "$dev" 2>/dev/null
 	command -v partx >/dev/null 2>&1 && partx -u "$dev" 2>/dev/null
 
 	n=0
@@ -90,11 +107,29 @@ else
 fi
 
 mkdir -p /mnt/sd
-part="$(part_named ROMS)" || part=""
-if mountpoint -q /mnt/sd || { [ -n "$part" ] && mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd 2>/dev/null; }; then
-	: > /mnt/sd/.nelos-roms
-	mkdir -p /mnt/sd/roms/gb /mnt/sd/roms/gbc /mnt/sd/roms/gba \
-		/mnt/sd/saves /mnt/sd/states /mnt/sd/system /mnt/sd/system/emulationstation
+
+# Mount the ROMS partition (retry: the node can show up a moment after
+# the partition table is applied).
+mount_roms() {
+	mountpoint -q /mnt/sd && return 0
+	n=0
+	while [ "$n" -lt 20 ]; do
+		part="$(part_named ROMS)" && [ -b "/dev/$part" ] && \
+			mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd >> "$LOG" 2>&1 && return 0
+		n=$((n + 1))
+		sleep 0.25
+	done
+	return 1
+}
+
+if mount_roms; then
+	# Create the folder tree one directory at a time so a failure is logged
+	# instead of silently skipping the rest.
+	: > /mnt/sd/.nelos-roms 2>/dev/null
+	for d in roms roms/gb roms/gbc roms/gba saves states system system/emulationstation; do
+		mkdir -p "/mnt/sd/$d" >> "$LOG" 2>&1 || log "could not create /mnt/sd/$d"
+	done
+	sync
 	# Keep ES settings, input mapping and es_log.txt across reboots (the
 	# rootfs is RAM-only) so a failure can be read from the card on a PC.
 	rm -rf /root/.emulationstation
