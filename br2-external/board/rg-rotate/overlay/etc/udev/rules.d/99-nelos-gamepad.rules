@@ -3,3 +3,7 @@
 # SDL2 (built with libudev) would ignore it. Force the tag so SDL, ES and
 # RetroArch's udev driver treat it as a gamepad.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gpio-keys-gamepad*", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_KEY}=""
+
+# The built-in pad is read from a UART by nelos-serialpad and re-created through
+# uinput as "nelos-serialpad". Tag it the same way so SDL2, ES and RetroArch use it.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="nelos-serialpad", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_KEY}=""
