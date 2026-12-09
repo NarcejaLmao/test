@@ -26,7 +26,7 @@ part_named() {
 # slow card is distinguishable from a hang.
 format_roms() {
 	log "Formatting /dev/$1 as FAT32 (a big card can take a few minutes)"
-	mkfs.vfat -F 32 -n ROMS "/dev/$1" &
+	mkfs.vfat -F 32 -n ROMS "/dev/$1" >> "$LOG" 2>&1 &
 	pid=$!
 	t=0
 	while kill -0 "$pid" 2>/dev/null; do
@@ -34,7 +34,8 @@ format_roms() {
 		t=$((t + 5))
 		log "  still formatting... ${t}s"
 	done
-	wait "$pid"
+	wait "$pid" || return 1
+	touch /tmp/roms-formatted
 }
 
 # First boot: use all free space after the NELOS partition for a new ROMS
@@ -59,7 +60,7 @@ create_roms_partition() {
 	sfdisk -d "$dev" 2>/dev/null | grep -v '^last-lba:' > /tmp/layout
 	[ -s /tmp/layout ] || return 1
 	echo "type=$ROMS_TYPE, name=\"ROMS\"" >> /tmp/layout
-	sfdisk --no-reread "$dev" < /tmp/layout || return 1
+	sfdisk --no-reread "$dev" < /tmp/layout >> "$LOG" 2>&1 || return 1
 
 	# --no-reread means the kernel has not been told about the new
 	# partition yet: ask it explicitly (otherwise /dev/mmcblk0p3 never
@@ -76,7 +77,17 @@ create_roms_partition() {
 	format_roms "$part"
 }
 
-create_roms_partition || log "could not create ROMS partition; continuing without it"
+if create_roms_partition; then
+	if [ -f /tmp/roms-formatted ]; then
+		log "format finished; rebooting"
+		sync
+		sleep 2
+		reboot -f 2>/dev/null || echo b > /proc/sysrq-trigger
+		sleep 30
+	fi
+else
+	log "could not create ROMS partition; continuing without it"
+fi
 
 mkdir -p /mnt/sd
 part="$(part_named ROMS)" || part=""
