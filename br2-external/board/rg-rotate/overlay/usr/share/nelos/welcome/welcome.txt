@@ -1,0 +1,1 @@
+NELOS + EmulationStation. Add systems in /root/.emulationstation/es_systems.cfg
