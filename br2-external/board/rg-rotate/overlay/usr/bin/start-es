@@ -19,10 +19,32 @@ part_named() {
 	return 1
 }
 
+# Format $1 (kernel name, e.g. mmcblk0p3) as FAT32, printing a heartbeat so a
+# slow card is distinguishable from a hang.
+format_roms() {
+	echo "Formatting /dev/$1 as FAT32 (a big card can take a few minutes)"
+	mkfs.vfat -F 32 -n ROMS "/dev/$1" &
+	pid=$!
+	t=0
+	while kill -0 "$pid" 2>/dev/null; do
+		sleep 5
+		t=$((t + 5))
+		echo "  still formatting... ${t}s"
+	done
+	wait "$pid"
+}
+
 # First boot: use all free space after the NELOS partition for a new ROMS
-# partition. Skipped if one already exists. Failure is not fatal.
+# partition. If a ROMS partition exists but holds no filesystem (e.g. power
+# was lost during the first boot), format it. Failure is not fatal.
 create_roms_partition() {
-	part_named ROMS >/dev/null && return 0
+	if part="$(part_named ROMS)"; then
+		command -v blkid >/dev/null 2>&1 || return 0
+		blkid "/dev/$part" >/dev/null 2>&1 && return 0
+		echo "NELOS: ROMS partition has no filesystem"
+		format_roms "$part"
+		return
+	fi
 	boot="$(part_named NELOS)" || return 0
 	disk="${boot%p*}"
 	dev="/dev/$disk"
@@ -42,8 +64,7 @@ create_roms_partition() {
 		[ "$n" -gt 100 ] && return 1
 		sleep 0.1
 	done
-	echo "Formatting /dev/$part as FAT32"
-	mkfs.vfat -F 32 -n ROMS "/dev/$part" || return 1
+	format_roms "$part"
 }
 
 create_roms_partition || echo "NELOS: could not create ROMS partition; continuing without it"
