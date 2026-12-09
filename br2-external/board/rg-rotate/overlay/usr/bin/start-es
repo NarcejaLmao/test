@@ -164,10 +164,14 @@ start_pad
 # window unfocused and silently drop joystick events when this is off.
 ESDIR=/root/.emulationstation
 [ -e "$ESDIR/es_input.cfg" ] || cp /etc/emulationstation/es_input.cfg "$ESDIR/es_input.cfg" 2>/dev/null
-# A mapping saved by an older build has no entry for the serial pad: replace it
-# with the default (the old file is kept as es_input.cfg.old).
-if [ -e "$ESDIR/es_input.cfg" ] && ! grep -q 'nelos-serialpad' "$ESDIR/es_input.cfg"; then
-	mv "$ESDIR/es_input.cfg" "$ESDIR/es_input.cfg.old" 2>/dev/null
+# A mapping saved by an older build may contain only one of the built-in
+# input devices. Both the UART virtual pad and the GPIO gamepad need entries.
+# Keep the old file as a backup before restoring the complete default mapping.
+if [ -e "$ESDIR/es_input.cfg" ] && {
+	! grep -q 'deviceName="nelos-serialpad"' "$ESDIR/es_input.cfg" ||
+	! grep -q 'deviceName="gpio-keys-gamepad"' "$ESDIR/es_input.cfg"
+}; then
+	cp "$ESDIR/es_input.cfg" "$ESDIR/es_input.cfg.old" 2>/dev/null
 	cp /etc/emulationstation/es_input.cfg "$ESDIR/es_input.cfg" 2>/dev/null
 fi
 [ -e "$ESDIR/es_settings.cfg" ] || cat > "$ESDIR/es_settings.cfg" <<'CFG'
@@ -186,6 +190,12 @@ done
 # diagnosed from the card (nelos-boot.log is copied to the SD below).
 n=0
 until [ -n "$(ls /dev/input/event* 2>/dev/null)" ] || [ "$n" -gt 50 ]; do n=$((n + 1)); sleep 0.1; done
+# Some boards register gpio-keys before udev has finished loading its rules.
+# Re-apply input rules now so SDL2's libudev backend sees ID_INPUT_JOYSTICK.
+if command -v udevadm >/dev/null 2>&1; then
+	udevadm trigger --action=add --subsystem-match=input >> "$LOG" 2>&1
+	udevadm settle --timeout=5 >> "$LOG" 2>&1
+fi
 log "input devices: $(ls /dev/input 2>&1 | tr '\n' ' ')"
 log "$(grep -E '^(N: Name|H: Handlers)' /proc/bus/input/devices 2>&1 | tr '\n' ' ')"
 for e in /dev/input/event*; do

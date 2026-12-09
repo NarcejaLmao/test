@@ -1,9 +1,8 @@
-# The RG Rotate's face buttons/d-pad/shoulders are a plain gpio-keys device
-# (no ABS axes). udev's input_id only tags devices with axes as joysticks, so
-# SDL2 (built with libudev) would ignore it. Force the tag so SDL, ES and
-# RetroArch's udev driver treat it as a gamepad.
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gpio-keys-gamepad*", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_KEY}=""
+# Mark the RG Rotate's built-in GPIO pad as a joystick for SDL2/libudev.
+# gpio-keys exposes buttons without axes, so the generic input_id builtin may
+# otherwise classify it as a keyboard and EmulationStation will ignore it.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gpio-keys-gamepad", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_KEY}=""
 
-# The built-in pad is read from a UART by nelos-serialpad and re-created through
-# uinput as "nelos-serialpad". Tag it the same way so SDL2, ES and RetroArch use it.
+# The UART bridge creates a virtual gamepad only after it has decoded a valid
+# frame. Give that device the same SDL joystick classification.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="nelos-serialpad", ENV{ID_INPUT}="1", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_KEY}=""
