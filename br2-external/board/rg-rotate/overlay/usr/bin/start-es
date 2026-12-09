@@ -4,23 +4,61 @@ export HOME=/root
 export XDG_RUNTIME_DIR=/run
 export SDL_VIDEODRIVER=kmsdrm
 
-# Keep the boot console off the display while SDL/DRM takes over.
-echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
-for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
+# ROMs/saves live on a separate FAT32 partition named ROMS on the SD card.
+ROMS_TYPE=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
 
-# ROMs/saves live on the separate ROMS partition (p3).
+# Print the kernel name (e.g. mmcblk0p3) of the GPT partition called $1.
+part_named() {
+	for u in /sys/class/block/mmcblk*p[0-9]*/uevent; do
+		[ -e "$u" ] || continue
+		if grep -qx "PARTNAME=$1" "$u"; then
+			basename "$(dirname "$u")"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# First boot: use all free space after the NELOS partition for a new ROMS
+# partition. Skipped if one already exists. Failure is not fatal.
+create_roms_partition() {
+	part_named ROMS >/dev/null && return 0
+	boot="$(part_named NELOS)" || return 0
+	disk="${boot%p*}"
+	dev="/dev/$disk"
+	echo "NELOS first boot: creating ROMS partition on $dev (do not power off)"
+
+	# Re-apply the current table without its "last-lba" line (that value
+	# still describes the small image, not this card) plus one new entry
+	# with no start/size, which sfdisk fills with the largest free area.
+	sfdisk -d "$dev" 2>/dev/null | grep -v '^last-lba:' > /tmp/layout
+	[ -s /tmp/layout ] || return 1
+	echo "type=$ROMS_TYPE, name=\"ROMS\"" >> /tmp/layout
+	sfdisk --no-reread "$dev" < /tmp/layout || return 1
+
+	n=0
+	while ! part="$(part_named ROMS)" || [ ! -b "/dev/$part" ]; do
+		n=$((n + 1))
+		[ "$n" -gt 100 ] && return 1
+		sleep 0.1
+	done
+	echo "Formatting /dev/$part as FAT32"
+	mkfs.vfat -F 32 -n ROMS "/dev/$part" || return 1
+}
+
+create_roms_partition || echo "NELOS: could not create ROMS partition; continuing without it"
+
 mkdir -p /mnt/sd
-for d in /dev/mmcblk[0-9]p3; do
-	[ -b "$d" ] || continue
-	if mount -t vfat -o rw,noatime "$d" /mnt/sd 2>/dev/null; then
-		if [ -e /mnt/sd/.nelos-roms ] || [ -e /mnt/sd/.orange-roms ]; then break; fi
-		umount /mnt/sd
-	fi
-done
-if mountpoint -q /mnt/sd; then
+part="$(part_named ROMS)" || part=""
+if [ -n "$part" ] && mount -t vfat -o rw,noatime "/dev/$part" /mnt/sd 2>/dev/null; then
+	: > /mnt/sd/.nelos-roms
 	mkdir -p /mnt/sd/roms/gb /mnt/sd/roms/gbc /mnt/sd/roms/gba \
 		/mnt/sd/saves /mnt/sd/states /mnt/sd/system
 fi
+
+# Keep the boot console off the display while SDL/DRM takes over.
+echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
+for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
 # Wait for the DRM device instead of displaying a fallback screen.
 until [ -e /dev/dri/card0 ]; do sleep 0.1; done
