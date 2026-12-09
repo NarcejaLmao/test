@@ -112,6 +112,18 @@ until ls /dev/dri/card* >/dev/null 2>&1; do
 	sleep 0.1
 done
 
+# Record what the input stack looks like so a "no controls" report can be
+# diagnosed from the card (nelos-boot.log is copied to the SD below).
+n=0
+until [ -n "$(ls /dev/input/event* 2>/dev/null)" ] || [ "$n" -gt 50 ]; do n=$((n + 1)); sleep 0.1; done
+log "input devices: $(ls /dev/input 2>&1 | tr '\n' ' ')"
+log "$(grep -E '^(N: Name|H: Handlers)' /proc/bus/input/devices 2>&1 | tr '\n' ' ')"
+for e in /dev/input/event*; do
+	[ -e "$e" ] || continue
+	log "$e: $(udevadm info -q property -n "$e" 2>/dev/null | grep -E 'ID_INPUT(_JOYSTICK|_KEY)?=' | tr '\n' ' ')"
+done
+if mountpoint -q /mnt/sd; then cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null; fi
+
 # Keep the boot console off the display while SDL/DRM takes over.
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
