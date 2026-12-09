@@ -18,13 +18,20 @@ RETROARCH_CONF_OPTS = \
 	--disable-materialui --disable-ozone --disable-xmb \
 	--disable-online_updater --disable-update_assets --disable-update_cores
 
+# RetroArch's configure is hand-written, not autotools. With --host it only
+# looks for $(GNU_TARGET_NAME)-pkg-config, which Buildroot does not provide,
+# so PKG_CONF_PATH must point at Buildroot's pkg-config wrapper. Without it,
+# configure fails with "Forced to build with library -lasound".
 define RETROARCH_CONFIGURE_CMDS
 	cd $(@D) && $(TARGET_MAKE_ENV) $(TARGET_CONFIGURE_OPTS) \
+		PKG_CONF_PATH="$(PKG_CONFIG_HOST_BINARY)" \
 		./configure --host=$(GNU_TARGET_NAME) $(RETROARCH_CONF_OPTS)
 endef
 
+# Toolchain flags go in the environment. As make command-line variables,
+# CFLAGS/CXXFLAGS/LDFLAGS would override the Makefile's own "+=" additions.
 define RETROARCH_BUILD_CMDS
-	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(TARGET_CONFIGURE_OPTS)
+	$(TARGET_MAKE_ENV) $(TARGET_CONFIGURE_OPTS) $(MAKE) -C $(@D)
 endef
 
 define RETROARCH_INSTALL_TARGET_CMDS
