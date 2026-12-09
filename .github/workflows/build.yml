@@ -144,6 +144,17 @@ jobs:
           fi
           echo "$new" > out/.nelos-hashes/linux
 
+          # util-linux: the installed binaries (sfdisk, ...) depend on its
+          # BR2_PACKAGE_UTIL_LINUX_* options, which Buildroot does not notice
+          # changing in an already-built tree.
+          new="$(grep -E '^BR2_PACKAGE_UTIL_LINUX' out/.config | sha256sum | cut -d' ' -f1)"
+          old="$(cat out/.nelos-hashes/util-linux 2>/dev/null || true)"
+          if [ "$new" != "$old" ] && ls -d out/build/util-linux-[0-9]* >/dev/null 2>&1; then
+            echo "util-linux options changed, cleaning util-linux"
+            $B util-linux-dirclean
+          fi
+          echo "$new" > out/.nelos-hashes/util-linux
+
       - name: Build
         run: |
           export BR2_DL_DIR="$PWD/dl"
