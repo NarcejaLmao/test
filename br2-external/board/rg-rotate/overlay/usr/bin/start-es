@@ -139,6 +139,16 @@ else
 	mkdir -p /root/.emulationstation
 fi
 
+# Seed default controls/settings the first time only (never overwrite a
+# mapping the user made in ES). The gamepad mapping is matched by device name.
+# BackgroundJoystickInput: with no keyboard attached SDL can consider the
+# window unfocused and silently drop joystick events when this is off.
+ESDIR=/root/.emulationstation
+[ -e "$ESDIR/es_input.cfg" ] || cp /etc/emulationstation/es_input.cfg "$ESDIR/es_input.cfg" 2>/dev/null
+[ -e "$ESDIR/es_settings.cfg" ] || cat > "$ESDIR/es_settings.cfg" <<'CFG'
+<bool name="BackgroundJoystickInput" value="true" />
+CFG
+
 # Wait (bounded) for a DRM device instead of spinning forever on a blank screen.
 n=0
 until ls /dev/dri/card* >/dev/null 2>&1; do
