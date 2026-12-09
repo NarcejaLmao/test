@@ -116,6 +116,28 @@ done
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
 for b in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$b" 2>/dev/null; done
 
+# The display controller is a "sprd" DRM device with no GPU of its own; the
+# GPU is Panfrost on a separate render node. Mesa picks its driver by the
+# display device's name and has no "sprd" one, so EGL fails to initialise
+# ("failed to open sprd: /usr/lib/dri/sprd_dri.so"). Mesa's kmsro aliases
+# (rockchip, meson, ...) all mean "scan out on this display, render on the
+# GPU render node", independent of the real display name, so point the
+# loader at one of the aliases that is installed.
+if [ -z "$MESA_LOADER_DRIVER_OVERRIDE" ] && [ ! -e /usr/lib/dri/sprd_dri.so ]; then
+	alias=""
+	for f in /usr/lib/dri/*_dri.so; do
+		[ -e "$f" ] || continue
+		n="$(basename "$f" _dri.so)"
+		case "$n" in panfrost|swrast|kms_swrast|sprd) continue ;; esac
+		alias="$n"
+		break
+	done
+	[ -n "$alias" ] || alias=panfrost
+	export MESA_LOADER_DRIVER_OVERRIDE="$alias"
+fi
+log "dri dir: $(ls /usr/lib/dri 2>&1 | tr '\n' ' ')"
+log "render nodes: $(ls /dev/dri 2>&1 | tr '\n' ' ') override=${MESA_LOADER_DRIVER_OVERRIDE:-none}"
+
 /usr/bin/emulationstation --no-splash >> /tmp/es-stdout.log 2>&1
 rc=$?
 log "EmulationStation exited with status $rc"
