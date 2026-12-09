@@ -152,7 +152,10 @@ static int open_port(void)
 	t.c_cflag &= ~(CSTOPB | PARENB | CRTSCTS);
 	cfsetispeed(&t, parse_baud(baud));
 	cfsetospeed(&t, parse_baud(baud));
-	t.c_cc[VMIN] = 0; t.c_cc[VTIME] = 0;
+	/* With O_NONBLOCK, VMIN=1 makes an empty read return EAGAIN. VMIN=0
+	 * can return 0 for 'no bytes yet', which the caller mistakes for UART EOF
+	 * and responds to by closing/reopening the port (and flushing input). */
+	t.c_cc[VMIN] = 1; t.c_cc[VTIME] = 0;
 	tcsetattr(fd, TCSANOW, &t);
 	tcflush(fd, TCIFLUSH);
 	return fd;
