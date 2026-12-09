@@ -1,4 +1,5 @@
 source "$BR2_EXTERNAL_NELOS_PATH/package/nelos-watchdog/Config.in"
+source "$BR2_EXTERNAL_NELOS_PATH/package/nelos-serialpad/Config.in"
 source "$BR2_EXTERNAL_NELOS_PATH/package/emulationstation/Config.in"
 source "$BR2_EXTERNAL_NELOS_PATH/package/retroarch/Config.in"
 source "$BR2_EXTERNAL_NELOS_PATH/package/libretro-gambatte/Config.in"
