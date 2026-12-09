@@ -55,12 +55,25 @@ jobs:
           [ "$(head -c4 uboot.img)" = "DHTB" ] || echo "::warning::uboot.img has no DHTB header"
           sha256sum uboot.img
 
-      - name: Cache Buildroot downloads
-        uses: actions/cache@v4
+      - name: Restore Buildroot downloads cache
+        uses: actions/cache/restore@v4
         with:
           path: dl
-          key: br-dl-${{ env.BUILDROOT_VERSION }}-${{ hashFiles('br2-external/configs/*') }}
+          key: br-dl-${{ env.BUILDROOT_VERSION }}-${{ github.run_id }}
           restore-keys: br-dl-${{ env.BUILDROOT_VERSION }}-
+
+      # The whole Buildroot output tree (toolchain, host tools, per-package
+      # build dirs with their .stamp files, staging, target). Buildroot is
+      # incremental: with this restored, `make` only rebuilds what has no stamp.
+      - name: Restore Buildroot build cache
+        id: out-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            out
+            !out/images
+          key: br-out-${{ env.BUILDROOT_VERSION }}-${{ github.run_id }}
+          restore-keys: br-out-${{ env.BUILDROOT_VERSION }}-
 
       - name: Fetch Buildroot
         run: |
@@ -95,10 +108,62 @@ jobs:
           done < br2-external/configs/nelos_defconfig
           exit $missing
 
+      # Buildroot does not notice when a package's .mk/patches, the kernel
+      # fragment or the kernel ref change, so clean exactly those packages.
+      - name: Invalidate changed packages in cached build
+        run: |
+          set -e
+          B="make -C buildroot O=$PWD/out BR2_EXTERNAL=$PWD/br2-external"
+          export BR2_DL_DIR="$PWD/dl"
+          mkdir -p out/.nelos-hashes
+          dirty=""
+          for d in br2-external/package/*/; do
+            pkg="$(basename "$d")"
+            new="$(find "$d" -type f | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+            old="$(cat "out/.nelos-hashes/$pkg" 2>/dev/null || true)"
+            if [ "$new" != "$old" ]; then
+              if [ -d out/build ] && ls -d out/build/"$pkg"-* >/dev/null 2>&1; then
+                echo "Package changed, cleaning: $pkg"
+                dirty="$dirty $pkg"
+              fi
+            fi
+            echo "$new" > "out/.nelos-hashes/$pkg"
+          done
+          for pkg in $dirty; do $B "$pkg-dirclean"; done
+
+          # Kernel: resolve the ref to a commit so a moved branch is noticed.
+          sha="$(git ls-remote "$KERNEL_REPO" "$KERNEL_REF" | head -n1 | cut -f1)"
+          new="$( { echo "$KERNEL_REPO $KERNEL_REF $sha"; \
+                    cat br2-external/board/rg-rotate/linux.fragment; \
+                    grep -E '^BR2_LINUX_KERNEL' br2-external/configs/nelos_defconfig; } | sha256sum | cut -d' ' -f1)"
+          old="$(cat out/.nelos-hashes/linux 2>/dev/null || true)"
+          if [ "$new" != "$old" ] && ls -d out/build/linux-* >/dev/null 2>&1; then
+            echo "Kernel inputs changed, cleaning linux (resolved $sha)"
+            rm -rf dl/linux
+            $B linux-dirclean
+          fi
+          echo "$new" > out/.nelos-hashes/linux
+
       - name: Build
         run: |
           export BR2_DL_DIR="$PWD/dl"
           make -C buildroot O="$PWD/out" BR2_EXTERNAL="$PWD/br2-external" -j"$(nproc)"
+
+      - name: Save Buildroot downloads cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: dl
+          key: br-dl-${{ env.BUILDROOT_VERSION }}-${{ github.run_id }}
+
+      - name: Save Buildroot build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            out
+            !out/images
+          key: br-out-${{ env.BUILDROOT_VERSION }}-${{ github.run_id }}
 
       - name: Verify nelos-watchdog is in the initramfs
         run: |
