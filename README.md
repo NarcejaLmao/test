@@ -9,6 +9,7 @@ It uses GallaCFW's boot approach unchanged:
 - Whole OS is an initramfs embedded in the kernel `Image` (`BR2_TARGET_ROOTFS_INITRAMFS`), booted with `rdinit=/init`
 - SD card: GPT, p1 = raw `uboot` slot, p2 = FAT32 (`NELOS`) with `/Image`, the DTB and `/extlinux/extlinux.conf`
   (U-Boot scans `mmc 1:2`, so the boot partition must stay partition 2)
+- There is no ROMS partition in the image. On first boot `start-es` creates one (FAT32, label `ROMS`) from all remaining free space on the card, then mounts it for ROMs (`roms/gb`, `roms/gbc`, `roms/gba`), saves, states and BIOS files. This needs `sfdisk` and `mkfs.fat` in the initramfs (util-linux and dosfstools).
 - Same prerequisite: a custom SPL on the eMMC and a DHTB-wrapped U-Boot (`UBOOT_IMG`)
 
 EmulationStation (`br2-external/package/emulationstation`) is downloaded from https://github.com/NotEnoughLinuxOS/NELOS-EmulationStation (branch `master`; pin via `EMULATIONSTATION_VERSION`) and compiled by Buildroot on every build, on SDL2 KMSDRM + Mesa Panfrost (GLES1). `/etc/inittab` starts `/usr/bin/start-es`; config lives in `/root/.emulationstation`.
