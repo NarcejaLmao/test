@@ -8,6 +8,6 @@
 # Keep the SoC watchdogs fed while the frontend runs.
 ::respawn:/usr/bin/nelos-watchdog
 # Boot directly into EmulationStation.
-::respawn:/usr/bin/start-es
+::respawn:/bin/sh /usr/bin/start-es
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/bin/umount -a -r
