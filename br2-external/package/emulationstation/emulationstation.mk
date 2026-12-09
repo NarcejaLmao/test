@@ -22,4 +22,16 @@ define EMULATIONSTATION_FIX_INCLUDES
 endef
 EMULATIONSTATION_POST_PATCH_HOOKS += EMULATIONSTATION_FIX_INCLUDES
 
+# With no LANG set, boost::locale::generator().generate("") asks for the ASCII
+# charset (ANSI_X3.4-1968), which this Boost build has no backend for, and ES
+# aborts at startup with invalid_charset_error. Fall back to the classic
+# locale instead. Fail the build loudly if upstream changes this line.
+define EMULATIONSTATION_FIX_LOCALE
+	grep -q 'std::locale::global(boost::locale::generator().generate(""));' \
+		$(@D)/es-app/src/main.cpp
+	sed -i 's|std::locale::global(boost::locale::generator().generate(""));|try { std::locale::global(boost::locale::generator().generate("")); } catch(...) { std::locale::global(std::locale::classic()); }|' \
+		$(@D)/es-app/src/main.cpp
+endef
+EMULATIONSTATION_POST_PATCH_HOOKS += EMULATIONSTATION_FIX_LOCALE
+
 $(eval $(cmake-package))
