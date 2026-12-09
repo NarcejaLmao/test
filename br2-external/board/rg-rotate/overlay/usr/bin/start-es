@@ -139,12 +139,36 @@ else
 	mkdir -p /root/.emulationstation
 fi
 
+# Built-in pad: its buttons come over a UART, not the kernel input layer.
+# nelos-serialpad decodes them and re-creates the pad through /dev/uinput. It
+# starts here (after the ROMS card is mounted) so system/serialpad.conf on the
+# card can override /etc/nelos/serialpad.conf. This script is respawned by
+# init, so only start it when it is not already running.
+PADPID=/run/nelos-serialpad.pid
+start_pad() {
+	[ -x /usr/bin/nelos-serialpad ] || return 0
+	[ -f "$PADPID" ] && kill -0 "$(cat "$PADPID")" 2>/dev/null && return 0
+	[ -e /dev/uinput ] || [ -e /dev/input/uinput ] || modprobe uinput 2>/dev/null
+	set -- -c /etc/nelos/serialpad.conf
+	[ -f /mnt/sd/system/serialpad.conf ] && set -- "$@" -c /mnt/sd/system/serialpad.conf
+	/usr/bin/nelos-serialpad "$@" > /tmp/serialpad.log 2>&1 &
+	echo $! > "$PADPID"
+	log "serial pad started (pid $!)"
+}
+start_pad
+
 # Seed default controls/settings the first time only (never overwrite a
 # mapping the user made in ES). The gamepad mapping is matched by device name.
 # BackgroundJoystickInput: with no keyboard attached SDL can consider the
 # window unfocused and silently drop joystick events when this is off.
 ESDIR=/root/.emulationstation
 [ -e "$ESDIR/es_input.cfg" ] || cp /etc/emulationstation/es_input.cfg "$ESDIR/es_input.cfg" 2>/dev/null
+# A mapping saved by an older build has no entry for the serial pad: replace it
+# with the default (the old file is kept as es_input.cfg.old).
+if [ -e "$ESDIR/es_input.cfg" ] && ! grep -q 'nelos-serialpad' "$ESDIR/es_input.cfg"; then
+	mv "$ESDIR/es_input.cfg" "$ESDIR/es_input.cfg.old" 2>/dev/null
+	cp /etc/emulationstation/es_input.cfg "$ESDIR/es_input.cfg" 2>/dev/null
+fi
 [ -e "$ESDIR/es_settings.cfg" ] || cat > "$ESDIR/es_settings.cfg" <<'CFG'
 <bool name="BackgroundJoystickInput" value="true" />
 CFG
@@ -167,7 +191,10 @@ for e in /dev/input/event*; do
 	[ -e "$e" ] || continue
 	log "$e: $(udevadm info -q property -n "$e" 2>/dev/null | grep -E 'ID_INPUT(_JOYSTICK|_KEY)?=' | tr '\n' ' ')"
 done
-if mountpoint -q /mnt/sd; then cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null; fi
+if mountpoint -q /mnt/sd; then
+	cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null
+	cp /tmp/serialpad.log /mnt/sd/system/serialpad.log 2>/dev/null
+fi
 
 # Keep the boot console off the display while SDL/DRM takes over.
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
@@ -208,6 +235,7 @@ for b in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$b" 2>/dev/null; done
 } > /dev/console 2>&1
 if mountpoint -q /mnt/sd; then
 	cp /tmp/es-stdout.log /mnt/sd/system/es-stdout.log 2>/dev/null
+	cp /tmp/serialpad.log /mnt/sd/system/serialpad.log 2>/dev/null
 	cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null
 	sync
 fi
