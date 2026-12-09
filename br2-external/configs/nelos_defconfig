@@ -13,6 +13,7 @@ BR2_TARGET_GENERIC_HOSTNAME="nelos"
 BR2_TARGET_GENERIC_ISSUE="NELOS"
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_EUDEV=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_NELOS_PATH)/board/rg-rotate/overlay"
+BR2_ROOTFS_DEVICE_TABLE="system/device_table.txt $(BR2_EXTERNAL_NELOS_PATH)/board/rg-rotate/device_table.txt"
 
 # Kernel: identical to GallaCFW (beebono's mainline-sprd fork, RG Rotate branch)
 BR2_LINUX_KERNEL=y
