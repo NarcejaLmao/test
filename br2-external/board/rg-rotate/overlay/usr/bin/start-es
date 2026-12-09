@@ -70,13 +70,33 @@ create_roms_partition() {
 	dev="/dev/$disk"
 	log "first boot: creating ROMS partition on $dev (do not power off)"
 
+	# Fail with an explicit diagnostic rather than silently skipping setup
+	# when a required partitioning utility was omitted from the image.
+	if ! command -v sfdisk >/dev/null 2>&1; then
+		log "ERROR: sfdisk is missing; enable BR2_PACKAGE_UTIL_LINUX_SFDISK"
+		return 1
+	fi
+	if ! command -v mkfs.vfat >/dev/null 2>&1; then
+		log "ERROR: mkfs.vfat is missing; enable BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT"
+		return 1
+	fi
+
 	# Re-apply the current table without its "last-lba" line (that value
 	# still describes the small image, not this card) plus one new entry
 	# with no start/size, which sfdisk fills with the largest free area.
-	sfdisk -d "$dev" 2>/dev/null | grep -v '^last-lba:' > /tmp/layout
-	[ -s /tmp/layout ] || return 1
+	if ! sfdisk -d "$dev" 2>>"$LOG" | grep -v '^last-lba:' > /tmp/layout; then
+		log "ERROR: could not read the existing partition table from $dev"
+		return 1
+	fi
+	if [ ! -s /tmp/layout ]; then
+		log "ERROR: sfdisk returned an empty partition table for $dev"
+		return 1
+	fi
 	echo "type=$ROMS_TYPE, name=\"ROMS\"" >> /tmp/layout
-	sfdisk "$dev" < /tmp/layout >> "$LOG" 2>&1 || return 1
+	if ! sfdisk "$dev" < /tmp/layout >> "$LOG" 2>&1; then
+		log "ERROR: sfdisk failed to add the ROMS partition; see partition output above"
+		return 1
+	fi
 
 	# sfdisk asks the kernel to re-read the table itself; repeat it
 	# explicitly in case that was skipped (otherwise /dev/mmcblk0p3 never
