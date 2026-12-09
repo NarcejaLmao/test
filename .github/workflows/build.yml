@@ -179,6 +179,8 @@ jobs:
           grep -q 'gambatte_libretro.so' es-check.txt || { echo "::error::gambatte core missing"; exit 1; }
           grep -q 'mgba_libretro.so' es-check.txt || { echo "::error::mgba core missing"; exit 1; }
           grep -q 'usr/bin/start-es' es-check.txt || { echo "::error::start-es missing from rootfs"; exit 1; }
+          grep 'usr/bin/start-es' es-check.txt | grep -q '^-rwx' || echo "::warning::start-es is not executable in the image (inittab runs it via /bin/sh, so this is harmless)"
+          zcat out/images/rootfs.cpio.gz | cpio -i --to-stdout etc/inittab 2>/dev/null | grep start-es
 
       - name: Assemble artifacts
         run: |
