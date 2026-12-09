@@ -1,0 +1,3 @@
+# <name>  <type> <mode> <uid> <gid> <major> <minor> <start> <inc> <count>
+# Git/zip uploads can drop the executable bit; force it at image build time.
+/usr/bin/start-es  f  755  0  0  -  -  -  -  -
