@@ -1,3 +1,8 @@
 # <name>  <type> <mode> <uid> <gid> <major> <minor> <start> <inc> <count>
 # Git/zip uploads can drop the executable bit; force it at image build time.
 /usr/bin/start-es  f  755  0  0  -  -  -  -  -
+/usr/lib/nelos d  755  0  0  -  -  -  -  -
+/usr/lib/nelos/storage.sh  f  755  0  0  -  -  -  -  -
+/usr/lib/nelos/input.sh  f  755  0  0  -  -  -  -  -
+/usr/lib/nelos/display.sh  f  755  0  0  -  -  -  -  -
+/usr/lib/nelos/frontend.sh  f  755  0  0  -  -  -  -  -
