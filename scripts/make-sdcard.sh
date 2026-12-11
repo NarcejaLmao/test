@@ -18,7 +18,7 @@ BOOT_MB="${BOOT_MB:-256}"
 # (Windows hides EFI System Partitions). Override with the ESP GUID if needed:
 # BOOT_TYPE=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
 BOOT_TYPE="${BOOT_TYPE:-EBD0A0A2-B9E5-4433-87C0-68B6B72699C7}"
-CMDLINE="${CMDLINE:-console=tty0 quiet loglevel=0 rdinit=/init}"
+CMDLINE="${CMDLINE:-console=tty0 loglevel=7 rdinit=/init}"
 
 MiB=$((1024 * 1024))
 KERNEL="$IMAGES/Image"

@@ -58,3 +58,19 @@ CI: `.github/workflows/build.yml` builds on push/PR/tag (or manually via Actions
 
 Untested on hardware. Needs a normal Linux host with internet access (kernel clone + Bootlin toolchain download).
 
+
+## Controller and boot diagnostics
+
+The boot partition is mounted at `/boot` during startup. NELOS writes persistent
+diagnostics to `/boot/nelos-logs/`:
+
+- `dmesg-boot.txt` — kernel messages captured during early boot.
+- `dmesg-latest.txt` — refreshed while EmulationStation is running.
+- `nelos-boot.txt` — input-device and udev discovery details.
+- `serialpad.txt` and `serialpad-raw.txt` — serial-pad decoder status and raw UART bytes.
+- `es-log.txt` and `es-stdout.txt` — EmulationStation logs.
+
+The serial-pad protocol settings in `/etc/nelos/serialpad.conf` are hardware
+firmware-specific. If the virtual `nelos-serialpad` device does not appear,
+the raw UART capture can be used to determine the actual frame format and
+button-bit mapping; do not assume the placeholder frame definition is correct.

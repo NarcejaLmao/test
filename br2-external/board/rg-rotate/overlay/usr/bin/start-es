@@ -10,6 +10,59 @@ LOG=/tmp/nelos-boot.log
 
 log() { echo "NELOS: $*" | tee -a "$LOG" >/dev/console 2>/dev/null || echo "NELOS: $*" >> "$LOG"; }
 
+# The NELOS FAT partition is the boot partition. Mount it separately so
+# diagnostics survive even when the ROMS partition cannot be mounted.
+BOOTLOG=/boot/nelos-logs
+mount_boot_logs() {
+	mkdir -p /boot
+	if ! mountpoint -q /boot; then
+		bootdev=""
+		for u in /sys/class/block/mmcblk*p[0-9]*/uevent; do
+			[ -e "$u" ] || continue
+			if grep -qx "PARTNAME=NELOS" "$u"; then
+				bootdev="/dev/$(basename "$(dirname "$u")")"
+				break
+			fi
+		done
+		if [ -n "$bootdev" ]; then
+			mount -t vfat -o rw,noatime "$bootdev" /boot >> "$LOG" 2>&1 ||
+				log "could not mount boot partition $bootdev for diagnostics"
+		fi
+	fi
+	if mountpoint -q /boot; then
+		mkdir -p "$BOOTLOG"
+		# Keep a simple latest-boot snapshot plus a timestamped kernel log.
+		date > "$BOOTLOG/last-boot.txt"
+		dmesg > "$BOOTLOG/dmesg-boot.txt" 2>&1
+		cp "$LOG" "$BOOTLOG/nelos-boot.txt" 2>/dev/null
+		# Keep diagnostics fresh while the frontend is running, so a hang
+		# still leaves recent kernel and UART data on the boot partition.
+		if [ ! -f /run/nelos-diag.pid ] || ! kill -0 "$(cat /run/nelos-diag.pid 2>/dev/null)" 2>/dev/null; then
+			(
+				while :; do
+					dmesg > "$BOOTLOG/dmesg-latest.txt" 2>&1
+					cp /tmp/serialpad-raw.log "$BOOTLOG/serialpad-raw.txt" 2>/dev/null
+					cp /tmp/serialpad.log "$BOOTLOG/serialpad.txt" 2>/dev/null
+					cp "$LOG" "$BOOTLOG/nelos-boot.txt" 2>/dev/null
+					sleep 30
+				done
+			) >/dev/null 2>&1 &
+			echo $! > /run/nelos-diag.pid
+		fi
+	fi
+}
+save_diagnostics() {
+	if mountpoint -q /boot; then
+		dmesg > "$BOOTLOG/dmesg-latest.txt" 2>&1
+		cp "$LOG" "$BOOTLOG/nelos-boot.txt" 2>/dev/null
+		cp /tmp/serialpad.log "$BOOTLOG/serialpad.txt" 2>/dev/null
+		cp /tmp/es-stdout.log "$BOOTLOG/es-stdout.txt" 2>/dev/null
+		cp /root/.emulationstation/es_log.txt "$BOOTLOG/es-log.txt" 2>/dev/null
+		[ ! -f /tmp/serialpad-raw.log ] || cp /tmp/serialpad-raw.log "$BOOTLOG/serialpad-raw.txt"
+		sync
+	fi
+}
+
 # Print the kernel name (e.g. mmcblk0p3) of the GPT partition called $1.
 part_named() {
 	for u in /sys/class/block/mmcblk*p[0-9]*/uevent; do
@@ -114,6 +167,8 @@ create_roms_partition() {
 	format_roms "$part"
 }
 
+mount_boot_logs
+
 if create_roms_partition; then
 	if [ -f /tmp/roms-formatted ]; then
 		log "format finished; rebooting"
@@ -171,12 +226,25 @@ start_pad() {
 	[ -e /dev/uinput ] || [ -e /dev/input/uinput ] || modprobe uinput 2>/dev/null
 	set -- -c /etc/nelos/serialpad.conf
 	[ -f /mnt/sd/system/serialpad.conf ] && set -- "$@" -c /mnt/sd/system/serialpad.conf
-	if mountpoint -q /mnt/sd; then set -- "$@" --capture /mnt/sd/system/serialpad-raw.log; fi
+	if mountpoint -q /boot; then set -- "$@" --capture /tmp/serialpad-raw.log; fi
 	/usr/bin/nelos-serialpad "$@" > /tmp/serialpad.log 2>&1 &
 	echo $! > "$PADPID"
 	log "serial pad started (pid $!)"
 }
 start_pad
+
+# Ensure the kernel input/uinput paths are available before SDL enumerates.
+modprobe evdev 2>/dev/null || true
+modprobe uinput 2>/dev/null || true
+n=0
+while [ "$n" -lt 50 ]; do
+	grep -q 'nelos-serialpad' /proc/bus/input/devices 2>/dev/null && break
+	n=$((n + 1))
+	sleep 0.1
+done
+log "uinput node: $(ls -l /dev/uinput /dev/input/uinput 2>&1 | tr '\\n' ' ')"
+log "serialpad process: $(cat "$PADPID" 2>/dev/null)"
+log "input kernel modules: $(lsmod 2>/dev/null | grep -E 'uinput|evdev|gpio_keys' | tr '\\n' ' ')"
 
 # Seed default controls/settings the first time only (never overwrite a
 # mapping the user made in ES). The gamepad mapping is matched by device name.
@@ -226,6 +294,7 @@ if mountpoint -q /mnt/sd; then
 	cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null
 	cp /tmp/serialpad.log /mnt/sd/system/serialpad.log 2>/dev/null
 fi
+save_diagnostics
 
 # Keep the boot console off the display while SDL/DRM takes over.
 echo "0 0 0 0" > /proc/sys/kernel/printk 2>/dev/null
@@ -268,8 +337,10 @@ if mountpoint -q /mnt/sd; then
 	cp /tmp/es-stdout.log /mnt/sd/system/es-stdout.log 2>/dev/null
 	cp /tmp/serialpad.log /mnt/sd/system/serialpad.log 2>/dev/null
 	cp "$LOG" /mnt/sd/system/nelos-boot.log 2>/dev/null
+	[ ! -f /tmp/serialpad-raw.log ] || cp /tmp/serialpad-raw.log /mnt/sd/system/serialpad-raw.log 2>/dev/null
 	sync
 fi
+save_diagnostics
 # inittab respawns this script; don't spin.
 sleep 10
 exit "$rc"
